@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Simulator Kota Mini</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#182b27;color:white;font-family:Arial}
+header{background:#203d34;padding:15px;text-align:center}
+header h2{margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stat{background:#315548;padding:10px;border-radius:9px;font-size:13px}
+main{padding:12px}
+.info{text-align:center;font-size:13px;margin:10px}
+canvas{width:100%;height:auto;border:3px solid #d5e8b8;border-radius:10px;display:block;touch-action:manipulation}
+.panel{background:#203d34;padding:12px;margin-top:12px;border-radius:12px}
+.panel h3{margin:0 0 10px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{background:#3e7256;color:white;border:0;border-radius:9px;padding:13px 5px;font-weight:bold;font-size:13px}
+button.selected{background:#d18b35}
+#message{text-align:center;color:#ffe3a2;font-size:13px;min-height:30px;padding-top:12px}
+footer{text-align:center;padding:15px;color:#aaa;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🏙️ SIMULATOR KOTA MINI</h2>
+<div class="stats">
+<div class="stat">💰 UANG<br><b id="money">Rp5.000</b></div>
+<div class="stat">⭐ LEVEL<br><b id="level">1</b></div>
+<div class="stat">🏢 BANGUNAN<br><b id="count">0</b></div>
+<div class="stat">📈 PENDAPATAN<br><b id="income">Rp0/detik</b></div>
+</div>
+</header>
+
+<main>
+<div class="info">Pilih bangunan, kemudian sentuh petak kosong untuk membangun.</div>
+
+<canvas id="city" width="360" height="480"></canvas>
+
+<div class="panel">
+<h3>🏗️ BANGUN KOTA</h3>
+<div class="buttons">
+<button data-type="house">🏠 Rumah<br>Rp1.000</button>
+<button data-type="shop">🏪 Toko<br>Rp2.500</button>
+<button data-type="park">🌳 Taman<br>Rp1.500</button>
+<button data-type="factory">🏭 Pabrik<br>Rp5.000</button>
+</div>
+<div id="message">Selamat datang, Wali Kota!</div>
+</div>
+
+<div class="panel">
+<h3>⚙️ PENGELOLAAN KOTA</h3>
+<div class="buttons">
+<button id="upgrade">⬆️ Upgrade terakhir</button>
+<button id="save">💾 Simpan game</button>
+<button id="bonus">🎁 Klaim bonus</button>
+<button id="reset">🔄 Reset game</button>
+</div>
+</div>
+</main>
+
+<footer>SIMULATOR KOTA MINI v1.0<br>Game gratis buatan sendiri</footer>
+
+<script>
+const canvas=document.getElementById("city");
+const ctx=canvas.getContext("2d");
+const SIZE=60,COLS=6,ROWS=8;
+
+const types={
+house:{name:"Rumah",cost:1000,income:100,emoji:"🏠",color:"#e8b66c"},
+shop:{name:"Toko",cost:2500,income:300,emoji:"🏪",color:"#e68a65"},
+park:{name:"Taman",cost:1500,income:50,emoji:"🌳",color:"#5eae67"},
+factory:{name:"Pabrik",cost:5000,income:700,emoji:"🏭",color:"#929eae"}
+};
+
+const roads=[[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],
+[0,4],[1,4],[3,4],[4,4],[5,4]];
+
+let money=5000;
+let buildings=[];
+let selected="house";
+let bonus=0;
+let level=1;
+
+function msg(t){
+document.getElementById("message").textContent=t;
+}
+
+function draw(){
+ctx.clearRect(0,0,360,480);
+
+for(let y=0;y<ROWS;y++){
+for(let x=0;x<COLS;x++){
+let road=roads.some(r=>r[0]===x&&r[1]===y);
+ctx.fillStyle=road?"#777e7b":
+((x+y)%2===0?"#75ad61":"#6ba257");
+ctx.fillRect(x*SIZE,y*SIZE,SIZE,SIZE);
+
+if(road){
+ctx.strokeStyle="#ddd";
+ctx.setLineDash([5,5]);
+ctx.beginPath();
+ctx.moveTo(x*SIZE+30,y*SIZE);
+ctx.lineTo(x*SIZE+30,y*SIZE+60);
+ctx.stroke();
+ctx.setLineDash([]);
+}
+}
+}
+
+buildings.forEach(b=>{
+let x=b.x*SIZE,y=b.y*SIZE;
+ctx.fillStyle="rgba(0,0,0,.2)";
+ctx.fillRect(x+7,y+8,46,46);
+ctx.fillStyle=types[b.type].color;
+ctx.fillRect(x+8,y+8,44,44);
+ctx.strokeStyle="white";
+ctx.strokeRect(x+8,y+8,44,44);
+ctx.font="28px Arial";
+ctx.textAlign="center";
+ctx.fillText(types[b.type].emoji,x+30,y+38);
+ctx.font="10px Arial";
+ctx.fillStyle="white";
+ctx.fillText("Lv."+b.level,x+30,y+52);
+});
+}
+
+function income(){
+return buildings.reduce((s,b)=>
+s+types[b.type].income*b.level,0);
+}
+
+function update(){
+level=1+Math.floor(buildings.length/5);
+document.getElementById("money").textContent=
+"Rp"+money.toLocaleString("id-ID");
+document.getElementById("level").textContent=level;
+document.getElementById("count").textContent=buildings.length;
+document.getElementById("income").textContent=
+"Rp"+income().toLocaleString("id-ID")+"/detik";
+
+document.querySelectorAll("[data-type]").forEach(b=>{
+b.classList.toggle("selected",b.dataset.type===selected);
+});
+draw();
+}
+
+function save(){
+try{
+localStorage.setItem("kotaMini",JSON.stringify({
+money,buildings,bonus
+}));
+msg("Game berhasil disimpan!");
+}catch(e){msg("Gagal menyimpan game!");}
+}
+
+document.querySelectorAll("[data-type]").forEach(btn=>{
+btn.onclick=()=>{
+selected=btn.dataset.type;
+msg("Dipilih: "+types[selected].name);
+update();
+};
+});
+
+canvas.onclick=e=>{
+const r=canvas.getBoundingClientRect();
+const x=Math.floor((e.clientX-r.left)*360/r.width/SIZE);
+const y=Math.floor((e.clientY-r.top)*480/r.height/SIZE);
+
+if(x<0||x>=COLS||y<0||y>=ROWS)return;
+
+if(roads.some(a=>a[0]===x&&a[1]===y)){
+msg("Tidak bisa membangun di jalan!");
+return;
+}
+
+if(buildings.some(b=>b.x===x&&b.y===y)){
+msg("Lokasi sudah terisi!");
+return;
+}
+
+let item=types[selected];
+if(money<item.cost){
+msg("Uang tidak cukup!");
+return;
+}
+
+money-=item.cost;
+buildings.push({x,y,type:selected,level:1});
+msg(item.name+" berhasil dibangun!");
+update();
+save();
+};
+
+document.getElementById("upgrade").onclick=()=>{
+if(!buildings.length){
+msg("Bangun gedung terlebih dahulu!");
+return;
+}
+let b=buildings[buildings.length-1];
+let cost=b.level*2000;
+if(money<cost){
+msg("Butuh Rp"+cost.toLocaleString("id-ID"));
+return;
+}
+money-=cost;
+b.level++;
+msg("Bangunan berhasil di-upgrade!");
+update();
+save();
+};
+
+document.getElementById("bonus").onclick=()=>{
+if(bonus<=0){
+msg("Belum ada bonus!");
+return;
+}
+money+=bonus;
+bonus=0;
+msg("Bonus berhasil diklaim!");
+update();
+save();
+};
+
+document.getElementById("save").onclick=save;
+
+document.getElementById("reset").onclick=()=>{
+if(confirm("Hapus semua progres kota?")){
+money=5000;
+buildings=[];
+bonus=0;
+localStorage.removeItem("kotaMini");
+msg("Kota baru dimulai!");
+update();
+}
+};
+
+try{
+let data=JSON.parse(localStorage.getItem("kotaMini"));
+if(data){
+money=data.money??5000;
+buildings=Array.isArray(data.buildings)?data.buildings:[];
+bonus=data.bonus??0;
+}
+}catch(e){}
+
+setInterval(()=>{
+let earned=income();
+if(earned>0){
+money+=earned;
+bonus+=Math.floor(earned*0.1);
+update();
+}
+},1000);
+
+update();
+</script>
+</body>
+</html>
